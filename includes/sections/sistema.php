@@ -8,9 +8,9 @@
  *
  * O carrossel é o mesmo já usado na seção "Por que monitorar": ciclo de 3 s,
  * revelação lateral da direita para a esquerda, pausas apenas temporárias e
- * sem controles manuais. O script vive em assets/js/sistema-carrossel.js,
- * isolado, para que as duas instâncias nunca compartilhem temporizador nem
- * listener.
+ * os mesmos controles (setas e uma bolinha por tela). O script vive em
+ * assets/js/sistema-carrossel.js, isolado, para que as duas instâncias nunca
+ * compartilhem temporizador nem listener.
  *
  * A âncora `#sistema` é preservada: o menu principal ("Sobre") aponta para ela.
  */
@@ -39,7 +39,7 @@ $aq_sistema_telas = [                                                     // uma
     ],
 ];
 
-$aq_sistema_total = count($aq_sistema_telas);                             // total de telas, usado no contador "01 / 05"
+$aq_sistema_total = count($aq_sistema_telas);                             // total de telas, usado nos rótulos "Tela 1 de 5"
 ?>
 <section class="aq-system" id="sistema" aria-labelledby="sistema-titulo">
   <div class="container aq-system__inner"> <?php /* grade de duas colunas: texto (32%) e carrossel (68%) */ ?>
@@ -93,9 +93,12 @@ $aq_sistema_total = count($aq_sistema_telas);                             // tot
               `is-entrando` e é revelada por cima, da direita para a esquerda,
               sem que a anterior saia antes da hora.
             */ ?>
-            <?php /* só a primeira fica visível a leitores de tela; as outras recebem aria-hidden */ ?>
+            <?php /* aria-label "1 de 5" identifica a tela; só a primeira fica visível a leitores de tela, as outras recebem aria-hidden */ ?>
             <div class="aq-system__tela<?php echo $i === 0 ? ' is-base' : ''; ?>"
                  data-sistema-tela="<?php echo (int) $i; ?>"
+                 role="group"
+                 aria-roledescription="slide"
+                 aria-label="<?php echo (int) ($i + 1); ?> de <?php echo (int) $aq_sistema_total; ?>"
                  <?php echo $i === 0 ? '' : 'aria-hidden="true"'; ?>>
               <?php /* loading="lazy": a seção fica abaixo da primeira tela, então as imagens só baixam quando necessário */ ?>
               <img class="aq-system__imagem"
@@ -107,13 +110,41 @@ $aq_sistema_total = count($aq_sistema_telas);                             // tot
           <?php endforeach; ?>
         </div>
 
-        <figcaption class="aq-system__rodape">
-          <span class="aq-system__legenda">Prévia ilustrativa da interface do Aquapulse.</span>
-          <span class="aq-system__contador">
-            <span data-sistema-atual>01</span> / <?php echo sprintf('%02d', $aq_sistema_total); // %02d = número com 2 dígitos ("05") ?>
-          </span>
-        </figcaption>
       </figure>
+
+      <div class="aq-system__rodape"> <?php /* setas e bolinhas à esquerda, legenda à direita */ ?>
+        <?php /*
+          Setas e indicadores, iguais aos da seção "Por que monitorar". Só
+          aparecem depois que o script inicializa: sem JavaScript eles não
+          teriam efeito nenhum.
+        */ ?>
+        <div class="aq-system__controles" data-sistema-controles hidden>
+          <button class="aq-system__botao" type="button" data-sistema-anterior
+                  aria-label="Tela anterior">
+            <?php aq_the_icon('chevron-left'); ?>
+          </button>
+
+          <div class="aq-system__pontos"> <?php /* um ponto clicável por tela */ ?>
+            <?php foreach ($aq_sistema_telas as $i => $tela): ?>
+              <?php /* aria-current marca o ponto da tela visível */ ?>
+              <button class="aq-system__ponto<?php echo $i === 0 ? ' is-ativo' : ''; ?>"
+                      type="button"
+                      data-sistema-ponto="<?php echo (int) $i; ?>"
+                      <?php echo $i === 0 ? 'aria-current="true"' : ''; ?>
+                      aria-label="Tela <?php echo (int) ($i + 1); ?> de <?php echo (int) $aq_sistema_total; ?>">
+                <span class="aq-system__ponto-marca" aria-hidden="true"></span>
+              </button>
+            <?php endforeach; ?>
+          </div>
+
+          <button class="aq-system__botao" type="button" data-sistema-proximo
+                  aria-label="Próxima tela">
+            <?php aq_the_icon('chevron-right'); ?>
+          </button>
+        </div>
+
+        <p class="aq-system__legenda">Prévia ilustrativa da interface do Aquapulse.</p>
+      </div>
 
     </div>
 

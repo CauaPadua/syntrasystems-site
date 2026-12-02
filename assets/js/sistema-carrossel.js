@@ -1,10 +1,11 @@
 /**
  * Aquapulse — carrossel de telas da seção "Sistema".
  *
- * Mesmo comportamento e mesma transição do carrossel da seção "Por que
- * monitorar": ciclo de 3 s em loop, revelação lateral da direita para a
- * esquerda e pausas apenas temporárias. A diferença é que aqui não há
- * controles manuais: a sequência roda sozinha.
+ * Mesmo comportamento, mesma transição e mesmos controles do carrossel da
+ * seção "Por que monitorar": ciclo de 3 s em loop, revelação lateral da
+ * direita para a esquerda, pausas apenas temporárias, setas anterior/próxima
+ * e uma bolinha por tela. Navegar pelas setas ou bolinhas só reinicia a
+ * contagem dos 3 s.
  *
  * O script vive em arquivo próprio e só enxerga `[data-sistema-carrossel]`.
  * Assim as duas instâncias da landing nunca compartilham temporizador,
@@ -12,8 +13,8 @@
  *
  * Regras de estado:
  *   - a troca só acontece quando NENHUM motivo de pausa está ativo;
- *   - ponteiro sobre o carrossel, seção fora da viewport e aba oculta entram e
- *     saem sozinhos — nenhum deles trava a reprodução;
+ *   - ponteiro sobre o carrossel, foco nos controles, seção fora da viewport e
+ *     aba oculta entram e saem sozinhos — nenhum deles trava a reprodução;
  *   - ao retomar, uma única troca é agendada, sem compensar o tempo parado;
  *   - os 3 s contam entre INÍCIOS de transição: a duração da revelação não se
  *     soma ao intervalo.
@@ -39,9 +40,14 @@
     if (!raiz || raiz.getAttribute('data-sistema-pronto') === 'true') return; // evita inicializar duas vezes
 
     var telas = Array.prototype.slice.call(raiz.querySelectorAll('[data-sistema-tela]'));
-    var saidaAtual = raiz.querySelector('[data-sistema-atual]');      // número "01" do contador
-
     if (telas.length < 2) return; // uma tela só não é carrossel
+
+    var controles = raiz.querySelector('[data-sistema-controles]');
+    var botaoAnterior = raiz.querySelector('[data-sistema-anterior]');
+    var botaoProximo = raiz.querySelector('[data-sistema-proximo]');
+    var pontos = Array.prototype.slice.call(raiz.querySelectorAll('[data-sistema-ponto]'));
+
+    if (!controles || !botaoAnterior || !botaoProximo) return;        // HTML incompleto: não inicia
 
     raiz.setAttribute('data-sistema-pronto', 'true');
 
@@ -79,28 +85,38 @@
       if (timerCiclo !== null) { window.clearTimeout(timerCiclo); timerCiclo = null; }
       if (estaPausado() || validos.length < 2) return;
 
-      preparar(seguinte(indice)); // a próxima captura chega antes da hora
+      preparar(seguinte(indice, 1)); // a próxima captura chega antes da hora
 
       timerCiclo = window.setTimeout(function () {
         timerCiclo = null;
-        irPara(seguinte(indice));
+        irPara(seguinte(indice, 1));
       }, intervalo);
     }
 
     /* --------------------------------------------------------- navegação */
 
-    /** Próxima captura válida (sempre para frente: não há botão "anterior" aqui). */
-    function seguinte(de) {
+    /**
+     * Captura vizinha entre as válidas.
+     * @param {number} de    índice de partida
+     * @param {number} passo +1 (próxima) ou -1 (anterior)
+     */
+    function seguinte(de, passo) {
       if (!validos.length) return de;
       var pos = validos.indexOf(de);
       if (pos === -1) return validos[0];
-      return validos[(pos + 1) % validos.length];                     // % volta ao início depois da última
+      return validos[(pos + passo + validos.length) % validos.length]; // "+ validos.length" evita resto negativo ao voltar da primeira
     }
 
     /** Tira do ciclo uma captura que não carregou. */
     function invalidar(i) {
       var pos = validos.indexOf(i);
-      if (pos !== -1) validos.splice(pos, 1);
+      if (pos === -1) return;
+      validos.splice(pos, 1);
+      // a bolinha de uma tela indisponível para de prometer o que não entrega
+      if (pontos[i]) {
+        pontos[i].disabled = true;
+        pontos[i].setAttribute('aria-label', 'Tela ' + (i + 1) + ' indisponível');
+      }
     }
 
     function imagemDe(i) {
@@ -137,15 +153,19 @@
       garantirCarregada(imagemDe(i)).catch(function () { invalidar(i); });
     }
 
-    /** O contador acompanha a escolha assim que a revelação começa. */
+    /** As bolinhas acompanham a escolha assim que a revelação começa. */
     function marcar(alvo) {
+      pontos.forEach(function (ponto, i) {
+        var ativo = i === alvo;
+        ponto.classList.toggle('is-ativo', ativo);
+        if (ativo) ponto.setAttribute('aria-current', 'true');
+        else ponto.removeAttribute('aria-current');
+      });
       telas.forEach(function (tela, i) {
         // só a captura que passa a valer é exposta ao leitor de tela
         if (i === alvo) tela.removeAttribute('aria-hidden');
         else tela.setAttribute('aria-hidden', 'true');
       });
-      // o contador não fica em região live: as trocas não são anunciadas
-      if (saidaAtual) saidaAtual.textContent = (alvo + 1 < 10 ? '0' : '') + (alvo + 1); // completa com zero à esquerda: 1 -> "01"
       indice = alvo;
     }
 
@@ -213,7 +233,7 @@
     }
 
     /* -------------------------------------------------- movimento reduzido */
-    /* Sem reprodução automática e sem revelação: fica na primeira captura. */
+    /* Sem reprodução automática e sem revelação; setas e bolinhas continuam funcionando. */
     function aplicarMovimento() {
       if (mqMovimento.matches) {
         raiz.style.setProperty('--sis-transicao', '0ms');             // variável CSS lida em sistema.css
@@ -226,11 +246,26 @@
     }
 
     /* ------------------------------------------------------- interações */
+    /*
+       Navegar manualmente não para a reprodução: `agendar()` dentro de
+       `revelar()` apenas reinicia a contagem dos 3 s a partir dali.
+    */
+    botaoAnterior.addEventListener('click', function () { irPara(seguinte(indice, -1)); });
+    botaoProximo.addEventListener('click', function () { irPara(seguinte(indice, 1)); });
+
+    pontos.forEach(function (ponto, i) {
+      ponto.addEventListener('click', function () { irPara(i); });   // cada bolinha leva direto à sua tela
+    });
 
     if (mqPonteiro.matches) {                                         // com mouse: pausa enquanto o ponteiro estiver sobre o carrossel
       raiz.addEventListener('mouseenter', function () { pausar('ponteiro'); });
       raiz.addEventListener('mouseleave', function () { liberar('ponteiro'); });
     }
+    controles.addEventListener('focusin', function () { pausar('foco'); }); // focusin/focusout "sobem" dos botões internos até a barra
+    controles.addEventListener('focusout', function () {
+      // só libera quando o foco realmente saiu da barra de controles
+      if (!controles.contains(document.activeElement)) liberar('foco');
+    });
 
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) pausar('aba');
@@ -256,6 +291,7 @@
     aplicarMovimento();
     escutarMedia(mqMovimento, aplicarMovimento);
 
+    controles.hidden = false;                                         // só agora os controles fazem sentido
     marcar(0);                                                        // estado inicial: primeira captura
     agendar();                                                        // agenda a primeira troca (se não houver pausa)
   }

@@ -175,26 +175,93 @@
   transition: transform var(--sis-transicao, 650ms) var(--sis-ease);
 }
 
-.aq-system__rodape {                                               /* <figcaption>: legenda à esquerda, contador à direita */
+.aq-system__rodape {                                               /* setas e bolinhas à esquerda, legenda à direita */
   display: flex;
-  align-items: baseline;                                           /* alinha pela linha de base do texto, mesmo com fontes de tamanhos diferentes */
+  align-items: center;
   justify-content: space-between;
   gap: 16px;
-  margin-top: clamp(12px, 1.1vw, 16px);
+  margin-top: 14px;                                                /* mesmo espaço entre foto e controles do carrossel de represas */
 }
 
 .aq-system__legenda {
+  margin: 0;
   color: var(--ink-soft, #64749a);
   font-size: clamp(.86rem, .92vw, .94rem);
   line-height: 1.45;
+  text-align: right;
 }
 
-.aq-system__contador {                                             /* "01 / 05" */
-  color: var(--ink-soft, #64749a);
-  font-size: clamp(.84rem, .9vw, .92rem);
-  font-variant-numeric: tabular-nums;                              /* algarismos de largura igual: o contador não "treme" ao trocar de número */
-  white-space: nowrap;
+/* ---------------------------------------------------------- controles */
+/*
+   Iguais aos do carrossel de represas (monitorar.css): as setas e os
+   indicadores ficam soltos, sem pílula, alinhados à esquerda sob o quadro.
+*/
+.aq-system__controles {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: -10px;                                              /* alinha o ícone, não a caixa do botão, com o quadro */
+  color: #0b204d;
 }
+.aq-system__controles[hidden] { display: none; }                   /* respeita o hidden (o JS só remove depois de inicializar) */
+
+.aq-system__botao {                                                /* setas anterior/próxima */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;                                                     /* 44x44px: tamanho mínimo recomendado para toque */
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  transition: background-color var(--dur, .28s) var(--ease, ease);
+}
+.aq-system__botao:hover { background: #e1f1ff; color: #0752ef; }
+.aq-system__botao .aq-icon { width: 18px; height: 18px; }
+
+.aq-system__pontos {                                               /* grupo de indicadores */
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/*
+   O alvo de toque tem 44px, mas a marca visível é pequena. O estado atual não
+   depende só de cor: a marca ativa fica mais larga.
+*/
+.aq-system__ponto {                                                /* o botão invisível ao redor da marca */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.aq-system__ponto-marca {                                          /* a bolinha visível */
+  display: block;
+  width: 9px;
+  height: 9px;
+  border: 1px solid #9dc2e4;
+  border-radius: 999px;
+  background: #d7e8f7;
+  transition:                                                      /* anima a mudança de largura (bolinha -> traço) */
+    width var(--dur, .28s) var(--ease, ease),
+    background-color var(--dur, .28s) var(--ease, ease);
+}
+.aq-system__ponto:hover .aq-system__ponto-marca { background: #9dc2e4; }
+.aq-system__ponto.is-ativo .aq-system__ponto-marca {               /* tela atual: traço largo e azul */
+  width: 24px;
+  border-color: #0752ef;
+  background: #0752ef;
+}
+
+.aq-system :focus-visible { outline-offset: 2px; }                 /* contorno de foco do teclado um pouco afastado dos elementos */
 
 /* ----------------------------------------- coluna de texto mais estreita */
 /*
@@ -228,11 +295,23 @@
   .aq-system__beneficios { grid-template-columns: minmax(0, 1fr); } /* benefícios empilhados */
   .aq-system__titulo { max-width: none; }
 
-  .aq-system__rodape {                                             /* legenda e contador um embaixo do outro */
+}
+
+/* ------------------------------------------- controles no celular */
+/* mesmos tamanhos e o mesmo ponto de quebra do carrossel de represas */
+@media (max-width: 767px) {
+  .aq-system__rodape {                                             /* controles centrados e, embaixo, a legenda */
     flex-direction: column;
-    align-items: flex-start;
-    gap: 4px;
+    gap: 2px;
   }
+  .aq-system__controles {
+    margin-left: 0;
+    padding: 3px 6px;
+    gap: 0;
+  }
+  .aq-system__legenda { text-align: center; }
+  .aq-system__botao { width: 40px; height: 40px; }
+  .aq-system__ponto { width: 22px; height: 40px; }
 }
 
 /* --------------------------------------------- movimento reduzido */
